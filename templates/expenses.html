@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Expenses - Personal Finance Tracker{% endblock %}
+
+{% block content %}
+<h2>Expenses</h2>
+
+<div class="dashboard-grid">
+    <!-- Filters -->
+    <div class="card full-width">
+        <h3>Filters</h3>
+        <div class="form-grid">
+            <select id="categoryFilter">
+                <option value="">All Categories</option>
+            </select>
+            <input type="date" id="fromDate">
+            <input type="date" id="toDate">
+            <button class="btn-primary" onclick="applyFilters()">Apply Filters</button>
+            <button class="btn-secondary" onclick="clearFilters()">Clear</button>
+        </div>
+    </div>
+
+    <!-- Expenses List -->
+    <div class="card full-width">
+        <h3>All Expenses</h3>
+        <table id="expensesTable" class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Category</th>
+                    <th>Description</th>
+                    <th>Amount</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td colspan="5" class="empty-state">Loading...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadExpenses();
+    loadCategories();
+});
+
+async function loadExpenses(limit = 100) {
+    try {
+        const response = await fetch(`/api/expenses?limit=${limit}`);
+        const expenses = await response.json();
+        
+        const tbody = document.querySelector('#expensesTable tbody');
+        if (expenses.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No expenses found</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = expenses.map(expense => {
+            return `
+                <tr>
+                    <td>${expense.date}</td>
+                    <td>${expense.category}</td>
+                    <td>${expense.description}</td>
+                    <td>$${parseFloat(expense.amount).toFixed(2)}</td>
+                    <td>
+                        <button class="btn-danger" onclick="deleteExpense(${expense.id})">Delete</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch (error) {
+        console.error('Error loading expenses:', error);
+    }
+}
+
+async function loadCategories() {
+    try {
+        const response = await fetch('/api/categories');
+        const categories = await response.json();
+        const select = document.getElementById('categoryFilter');
+        select.innerHTML = '<option value="">All Categories</option>' + 
+            categories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+    } catch (error) {
+        console.error('Error loading categories:', error);
+    }
+}
+
+async function deleteExpense(expenseId) {
+    if (!confirm('Delete this expense?')) return;
+    
+    try {
+        const response = await fetch(`/api/expenses/${expenseId}`, { method: 'DELETE' });
+        
+        if (response.ok) {
+            alert('Expense deleted!');
+            loadExpenses();
+        } else {
+            alert('Error deleting expense');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+
+function applyFilters() {
+    // Future enhancement: filter by category and date range
+    loadExpenses();
+}
+
+function clearFilters() {
+    document.getElementById('categoryFilter').value = '';
+    document.getElementById('fromDate').value = '';
+    document.getElementById('toDate').value = '';
+    loadExpenses();
+}
+</script>
+{% endblock %}

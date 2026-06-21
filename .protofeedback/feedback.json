@@ -1,0 +1,68 @@
+[
+  {
+    "id": "ad448530-4000-4ddf-a08b-8577a9cc2a31",
+    "createdAt": "2026-06-21T06:08:34.462Z",
+    "status": "open",
+    "anchor": {
+      "selector": "body > div:nth-of-type(2) > div > div:nth-of-type(3)",
+      "tag": "div",
+      "text": "Budget Alerts 0 warnings / exceeded"
+    },
+    "text": "Need to change the output",
+    "author": "FromAuthor",
+    "page": "/",
+    "replies": [
+      {
+        "id": "59fb98c3-27d9-450a-b9a9-a204d240fa73",
+        "author": "FromCEO",
+        "text": "Make it bigger",
+        "createdAt": "2026-06-21T06:08:47.014Z"
+      },
+      {
+        "id": "e1dbc092-31b6-4ee6-83c5-2705a55106a6",
+        "author": "FromAuthor",
+        "text": "Made Changes",
+        "createdAt": "2026-06-21T06:08:58.396Z"
+      }
+    ]
+  },
+  {
+    "id": "c01a3498-f3b8-4eff-9427-dc11571ca106",
+    "createdAt": "2026-06-21T06:11:06.971Z",
+    "status": "open",
+    "anchor": {
+      "selector": "#budgetForm > button",
+      "tag": "button",
+      "text": "Create Budget"
+    },
+    "text": "The Budget app needs to be more",
+    "author": "FromAuthor",
+    "page": "/budgets"
+  },
+  {
+    "id": "1e4c4737-4bc9-488e-8291-b7ef1e2b11c7",
+    "createdAt": "2026-06-21T06:19:20.483Z",
+    "status": "open",
+    "anchor": {
+      "selector": "#categoryModalForm",
+      "tag": "form",
+      "text": "Cancel Save Category"
+    },
+    "text": "This needs to be below one another",
+    "author": "FromAuthor",
+    "page": "/categories"
+  },
+  {
+    "id": "f7c5d9ed-51be-409e-9ae5-d0fef782a5c0",
+    "createdAt": "2026-06-21T06:20:56.010Z",
+    "status": "open",
+    "anchor": {
+      "selector": "#categoriesTable > tbody > tr:nth-of-type(1) > td:nth-of-type(5) > button:nth-of-type(1)",
+      "tag": "button",
+      "text": "Edit"
+    },
+    "text": "Should be modify",
+    "author": "FromAuthor",
+    "page": "/categories"
+  }
+]

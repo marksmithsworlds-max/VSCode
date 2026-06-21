@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Personal Finance Tracker{% endblock %}
+
+{% block content %}
+<h2>Dashboard</h2>
+
+<div class="dashboard-grid">
+    <!-- Month Selector -->
+    <div class="card full-width">
+        <h3>Select Month</h3>
+        <input type="month" id="monthSelector" value="">
+    </div>
+
+    <!-- Total Spending Card -->
+    <div class="card">
+        <h3>Total Spending</h3>
+        <p class="amount" id="totalSpending">$0.00</p>
+        <p class="subtitle" id="totalBudgets">0 budgets set</p>
+    </div>
+
+    <!-- Alerts Card -->
+    <div class="card">
+        <h3>Budget Alerts</h3>
+        <p class="count" id="alertCount">0</p>
+        <p class="subtitle">warnings / exceeded</p>
+    </div>
+
+    <!-- Alerts Section -->
+    <div class="card full-width">
+        <h3>📢 Budget Alerts</h3>
+        <div id="alertsContainer" class="alerts-list">
+            <p class="empty-state">No alerts. You're on track!</p>
+        </div>
+    </div>
+
+    <!-- Quick Add Expense -->
+    <div class="card full-width">
+        <h3>Quick Add Expense</h3>
+        <form id="quickAddForm" class="form-grid">
+            <input type="text" id="expDescription" placeholder="Description" required>
+            <select id="expCategory" required>
+                <option value="">Select Category</option>
+            </select>
+            <input type="number" id="expAmount" placeholder="Amount" step="0.01" min="0.01" required>
+            <input type="date" id="expDate" required>
+            <button type="submit" class="btn-primary">Add Expense</button>
+        </form>
+    </div>
+
+    <!-- Budget Progress Chart -->
+    <div class="card full-width">
+        <h3>Budget vs Spending by Category</h3>
+        <canvas id="budgetChart"></canvas>
+    </div>
+
+    <!-- Spending by Category Pie Chart -->
+    <div class="card full-width">
+        <h3>Spending Distribution</h3>
+        <canvas id="spendingChart"></canvas>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const monthSelector = document.getElementById('monthSelector');
+    monthSelector.valueAsDate = new Date();
+    
+    loadDashboard();
+    loadCategories();
+    
+    monthSelector.addEventListener('change', loadDashboard);
+    document.getElementById('quickAddForm').addEventListener('submit', handleQuickAdd);
+});
+
+async function loadDashboard() {
+    const month = document.getElementById('monthSelector').value;
+    try {
+        const response = await fetch(`/api/dashboard?year_month=${month}`);
+        const data = await response.json();
+        
+        document.getElementById('totalSpending').textContent = `$${data.total_spending.toFixed(2)}`;
+        document.getElementById('totalBudgets').textContent = `${data.budget_count} budgets set`;
+        document.getElementById('alertCount').textContent = data.alert_count;
+        
+        renderAlerts(data.alerts);
+        renderBudgetChart(data.budgets, data.spending_by_category);
+        renderSpendingChart(data.spending_by_category);
+    } catch (error) {
+        console.error('Error loading dashboard:', error);
+    }
+}
+
+function renderAlerts(alerts) {
+    const container = document.getElementById('alertsContainer');
+    if (alerts.length === 0) {
+        container.innerHTML = '<p class="empty-state">No alerts. You\'re on track!</p>';
+        return;
+    }
+    
+    container.innerHTML = alerts.map(alert => {
+        let badge = 'on-track';
+        let message = 'On Track';
+        if (alert.status === 'exceeded') {
+            badge = 'exceeded';
+            message = `Over budget by $${(alert.spent - alert.budget_limit).toFixed(2)}`;
+        } else if (alert.status === 'warning-critical') {
+            badge = 'warning-critical';
+            message = `${alert.spent_pct.toFixed(1)}% spent`;
+        } else if (alert.status === 'warning') {
+            badge = 'warning';
+            message = `${alert.spent_pct.toFixed(1)}% spent`;
+        }
+        
+        return `
+            <div class="alert alert-${badge}">
+                <strong>${alert.category_name}</strong>
+                <div class="alert-details">
+                    <span>$${alert.spent.toFixed(2)} / $${alert.budget_limit.toFixed(2)}</span>
+                    <span>${message}</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${Math.min(alert.spent_pct, 100)}%"></div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderBudgetChart(budgets, spending) {
+    const ctx = document.getElementById('budgetChart').getContext('2d');
+    const labels = budgets.map(b => b.category_name);
+    const budgetLimits = budgets.map(b => b.monthly_limit);
+    const spentAmounts = budgets.map(b => spending[b.category_name] || 0);
+    
+    if (window.budgetChartInstance) {
+        window.budgetChartInstance.destroy();
+    }
+    
+    window.budgetChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Budget Limit',
+                    data: budgetLimits,
+                    backgroundColor: 'rgba(52, 152, 219, 0.5)',
+                    borderColor: 'rgba(52, 152, 219, 1)',
+                    borderWidth: 1,
+                },
+                {
+                    label: 'Spent',
+                    data: spentAmounts,
+                    backgroundColor: 'rgba(231, 76, 60, 0.5)',
+                    borderColor: 'rgba(231, 76, 60, 1)',
+                    borderWidth: 1,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: true }
+            },
+            scales: {
+                y: { beginAtZero: true }
+            }
+        }
+    });
+}
+
+function renderSpendingChart(spending) {
+    const ctx = document.getElementById('spendingChart').getContext('2d');
+    const labels = Object.keys(spending);
+    const data = Object.values(spending);
+    const colors = [
+        'rgba(52, 152, 219, 0.7)',
+        'rgba(46, 204, 113, 0.7)',
+        'rgba(231, 76, 60, 0.7)',
+        'rgba(241, 196, 15, 0.7)',
+        'rgba(155, 89, 182, 0.7)',
+        'rgba(26, 188, 156, 0.7)',
+    ];
+    
+    if (window.spendingChartInstance) {
+        window.spendingChartInstance.destroy();
+    }
+    
+    window.spendingChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: data,
+                backgroundColor: colors.slice(0, labels.length),
+                borderColor: '#fff',
+                borderWidth: 2,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'bottom' }
+            }
+        }
+    });
+}
+
+async function loadCategories() {
+    try {
+        const response = await fetch('/api/categories');
+        const categories = await response.json();
+        const select = document.getElementById('expCategory');
+        select.innerHTML = '<option value="">Select Category</option>' + 
+            categories.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
+    } catch (error) {
+        console.error('Error loading categories:', error);
+    }
+}
+
+async function handleQuickAdd(e) {
+    e.preventDefault();
+    const expense = {
+        description: document.getElementById('expDescription').value,
+        category: document.getElementById('expCategory').value,
+        amount: parseFloat(document.getElementById('expAmount').value),
+        date: document.getElementById('expDate').value,
+    };
+    
+    try {
+        const response = await fetch('/api/expenses', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(expense),
+        });
+        
+        if (response.ok) {
+            alert('Expense added!');
+            document.getElementById('quickAddForm').reset();
+            loadDashboard();
+        } else {
+            alert('Error adding expense');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+</script>
+{% endblock %}

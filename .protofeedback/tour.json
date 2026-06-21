@@ -1,0 +1,26 @@
+[
+  {
+    "id": "pf-1782021999628",
+    "anchor": {
+      "selector": "body > div:nth-of-type(2)",
+      "tag": "div",
+      "text": "Dashboard Select Month Total Spending $0.00 0 budgets set Bu"
+    },
+    "title": "Dashboard",
+    "body": "Select the right month",
+    "order": 0,
+    "page": "/"
+  },
+  {
+    "id": "pf-1782022080227",
+    "anchor": {
+      "selector": "body > div:nth-of-type(2) > div > div:nth-of-type(2)",
+      "tag": "div",
+      "text": "Total Spending $0.00 0 budgets set"
+    },
+    "title": "Total Spending",
+    "body": "See your total spending for a month",
+    "order": 1,
+    "page": "/"
+  }
+]

@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}Categories - Personal Finance Tracker{% endblock %}
+
+{% block content %}
+<h2>Category Management</h2>
+
+<div class="dashboard-grid">
+    <!-- Create New Category -->
+    <div class="card full-width">
+        <h3>Create New Category</h3>
+        <button id="openCategoryModal" type="button" class="btn-primary" onclick="openCategoryModal()">Create Category</button>
+    </div>
+
+    <!-- Categories List -->
+    <div class="card full-width">
+        <h3>All Categories</h3>
+        <table id="categoriesTable" class="data-table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Description</th>
+                    <th>Color</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td colspan="5" class="empty-state">Loading...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+    <div id="categoryModal" class="modal hidden">
+        <div class="modal-overlay" id="categoryModalOverlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create New Category</h3>
+                <button type="button" class="modal-close" id="closeCategoryModal">×</button>
+            </div>
+            <form id="categoryModalForm" class="form-grid">
+                <input type="text" id="modalCategoryName" placeholder="Category Name" required>
+                <textarea id="modalCategoryDesc" placeholder="Description (optional)"></textarea>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="cancelCategorySubmit">Cancel</button>
+                    <button type="submit" class="btn-primary">Save Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadCategories();
+
+    const openButton = document.getElementById('openCategoryModal');
+    const closeButton = document.getElementById('closeCategoryModal');
+    const overlay = document.getElementById('categoryModalOverlay');
+    const cancelButton = document.getElementById('cancelCategorySubmit');
+    const form = document.getElementById('categoryModalForm');
+
+    if (openButton) openButton.addEventListener('click', openCategoryModal);
+    if (closeButton) closeButton.addEventListener('click', closeCategoryModal);
+    if (overlay) overlay.addEventListener('click', closeCategoryModal);
+    if (cancelButton) cancelButton.addEventListener('click', closeCategoryModal);
+    if (form) form.addEventListener('submit', handleCreateCategory);
+});
+
+function openCategoryModal() {
+    const modal = document.getElementById('categoryModal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    document.getElementById('modalCategoryName').focus();
+}
+
+function closeCategoryModal() {
+    document.getElementById('categoryModal').classList.add('hidden');
+    document.getElementById('categoryModalForm').reset();
+}
+
+async function loadCategories() {
+    try {
+        const response = await fetch('/api/categories?active_only=false');
+        const categories = await response.json();
+        
+        const tbody = document.querySelector('#categoriesTable tbody');
+        if (categories.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No categories yet</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = categories.map(cat => {
+            const status = cat.is_active ? '✅ Active' : '❌ Inactive';
+            const safeDesc = cat.description ? cat.description.replace(/'/g, "\\'") : '';
+            const safeName = cat.name.replace(/'/g, "\\'");
+            return `
+                <tr>
+                    <td>${cat.name}</td>
+                    <td>${cat.description || '-'}</td>
+                    <td>
+                        <div class="color-swatch" style="background-color: ${cat.color_code}"></div>
+                    </td>
+                    <td>${status}</td>
+                    <td>
+                        <button class="btn-secondary" onclick="editCategory(${cat.id}, '${safeName}', '${safeDesc}', '${cat.color_code}')">Modify</button>
+                        <button class="btn-danger" onclick="deleteCategory(${cat.id})">Delete</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch (error) {
+        console.error('Error loading categories:', error);
+    }
+}
+
+async function handleCreateCategory(e) {
+    e.preventDefault();
+    
+    const name = document.getElementById('modalCategoryName').value.trim();
+    const description = document.getElementById('modalCategoryDesc').value.trim();
+
+    if (!name) {
+        alert('Category name is required.');
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/categories', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name,
+                description,
+            }),
+        });
+        
+            if (response.ok) {
+            alert('Category created!');
+            closeCategoryModal();
+            loadCategories();
+            return;
+        }
+
+        const error = await response.json();
+        alert('Error: ' + error.error);
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+
+async function editCategory(catId, name, desc, color) {
+    const newName = prompt('Edit category name:', name);
+    if (newName === null) return;
+    
+    try {
+        const response = await fetch(`/api/categories/${catId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: newName,
+                description: desc,
+                color_code: color,
+            }),
+        });
+        
+        if (response.ok) {
+            alert('Category updated!');
+            loadCategories();
+        } else {
+            alert('Error updating category');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+
+async function deleteCategory(catId) {
+    if (!confirm('Delete this category?')) return;
+    
+    try {
+        const response = await fetch(`/api/categories/${catId}`, { method: 'DELETE' });
+        
+        if (response.ok) {
+            alert('Category deleted!');
+            loadCategories();
+        } else {
+            alert('Error deleting category');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+</script>
+{% endblock %}

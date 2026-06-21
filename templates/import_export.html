@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Import/Export - Personal Finance Tracker{% endblock %}
+
+{% block content %}
+<h2>Import / Export</h2>
+
+<div class="dashboard-grid">
+    <!-- Export Section -->
+    <div class="card full-width">
+        <h3>📥 Export Expenses</h3>
+        <p>Download your expenses as a CSV file for backup or analysis.</p>
+        <div class="form-grid">
+            <input type="month" id="exportMonth" value="">
+            <button class="btn-primary" onclick="exportData()">Download CSV</button>
+        </div>
+    </div>
+
+    <!-- Import Section -->
+    <div class="card full-width">
+        <h3>📤 Import Expenses</h3>
+        <p>Upload a CSV file to bulk import expenses. Format: Date, Category, Amount, Description</p>
+        <form id="importForm" class="form-grid">
+            <input type="file" id="importFile" accept=".csv" required>
+            <button type="submit" class="btn-primary">Import CSV</button>
+        </form>
+        <div id="importResult" class="empty-state" style="display: none; margin-top: 1rem;"></div>
+    </div>
+
+    <!-- CSV Format Guide -->
+    <div class="card full-width">
+        <h3>📋 CSV Format Guide</h3>
+        <p>Your CSV file should have the following columns:</p>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>2026-05-18</td>
+                    <td>Food</td>
+                    <td>15.50</td>
+                    <td>Groceries</td>
+                </tr>
+                <tr>
+                    <td>2026-05-17</td>
+                    <td>Transportation</td>
+                    <td>5.00</td>
+                    <td>Gas</td>
+                </tr>
+            </tbody>
+        </table>
+        <p style="margin-top: 1rem;">
+            <a href="javascript:downloadTemplate()" class="btn-secondary">Download Template CSV</a>
+        </p>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const exportMonth = document.getElementById('exportMonth');
+    exportMonth.valueAsDate = new Date();
+    
+    document.getElementById('importForm').addEventListener('submit', handleImport);
+});
+
+async function exportData() {
+    const month = document.getElementById('exportMonth').value;
+    try {
+        const response = await fetch(`/api/export?year_month=${month}`);
+        
+        if (response.ok) {
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `expenses_${month}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        } else {
+            alert('Error exporting data');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+
+async function handleImport(e) {
+    e.preventDefault();
+    const file = document.getElementById('importFile').files[0];
+    if (!file) return;
+    
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    try {
+        const response = await fetch('/api/import', {
+            method: 'POST',
+            body: formData,
+        });
+        
+        const data = await response.json();
+        const resultDiv = document.getElementById('importResult');
+        
+        if (response.ok) {
+            resultDiv.innerHTML = `<p style="color: green;">✅ Successfully imported ${data.imported} expenses!</p>`;
+            document.getElementById('importForm').reset();
+        } else {
+            resultDiv.innerHTML = `<p style="color: red;">❌ Error: ${data.error}</p>`;
+        }
+        
+        resultDiv.style.display = 'block';
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Error importing file');
+    }
+}
+
+function downloadTemplate() {
+    const csv = 'date,category,amount,description\n2026-05-18,Food,15.50,Groceries\n2026-05-17,Transportation,5.00,Gas';
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'expenses_template.csv';
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+}
+</script>
+{% endblock %}

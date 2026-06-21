@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}Budget Management - Personal Finance Tracker{% endblock %}
+
+{% block content %}
+<h2>Budget Management</h2>
+
+<div class="dashboard-grid">
+    <!-- Month Selector -->
+    <div class="card full-width">
+        <h3>Select Month</h3>
+        <input type="month" id="monthSelector" value="">
+    </div>
+
+    <!-- Create New Budget -->
+    <div class="card full-width">
+        <h3>Create New Budget</h3>
+        <form id="budgetForm" class="form-grid">
+            <select id="newBudgetCategory" required>
+                <option value="">Select Category</option>
+            </select>
+            <input type="number" id="newBudgetLimit" placeholder="Monthly Limit ($)" step="0.01" min="0.01" required>
+            <button type="submit" class="btn-primary">Create Budget</button>
+        </form>
+    </div>
+
+    <!-- Budgets List -->
+    <div class="card full-width">
+        <h3>Current Month Budgets</h3>
+        <table id="budgetsTable" class="data-table">
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Monthly Limit</th>
+                    <th>Spent</th>
+                    <th>Remaining</th>
+                    <th>% Used</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td colspan="7" class="empty-state">No budgets set yet</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const monthSelector = document.getElementById('monthSelector');
+    monthSelector.valueAsDate = new Date();
+    
+    loadBudgets();
+    loadCategories();
+    
+    monthSelector.addEventListener('change', loadBudgets);
+    document.getElementById('budgetForm').addEventListener('submit', handleCreateBudget);
+});
+
+async function loadBudgets() {
+    const month = document.getElementById('monthSelector').value;
+    try {
+        const response = await fetch(`/api/budgets?year_month=${month}`);
+        const budgets = await response.json();
+        
+        const spending = await fetch(`/api/dashboard?year_month=${month}`).then(r => r.json());
+        
+        const tbody = document.querySelector('#budgetsTable tbody');
+        if (budgets.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No budgets set yet</td></tr>';
+            return;
+        }
+        
+        const spendingMap = spending.spending_by_category;
+        tbody.innerHTML = budgets.map(budget => {
+            const spent = spendingMap[budget.category_name] || 0;
+            const remaining = budget.monthly_limit - spent;
+            const pctUsed = (spent / budget.monthly_limit * 100).toFixed(1);
+            
+            let status = 'on-track';
+            let statusText = '✅ On Track';
+            if (spent > budget.monthly_limit) {
+                status = 'exceeded';
+                statusText = '❌ Over Budget';
+            } else if (pctUsed >= 90) {
+                status = 'warning';
+                statusText = '⚠️ Critical';
+            } else if (pctUsed >= 75) {
+                status = 'warning';
+                statusText = '⚠️ Warning';
+            }
+            
+            return `
+                <tr>
+                    <td>${budget.category_name}</td>
+                    <td>$${budget.monthly_limit.toFixed(2)}</td>
+                    <td>$${spent.toFixed(2)}</td>
+                    <td>$${remaining.toFixed(2)}</td>
+                    <td>${pctUsed}%</td>
+                    <td><span class="badge badge-${status}">${statusText}</span></td>
+                    <td>
+                        <button class="btn-secondary" onclick="editBudget(${budget.id}, ${budget.monthly_limit})">Edit</button>
+                        <button class="btn-danger" onclick="deleteBudget(${budget.id})">Delete</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch (error) {
+        console.error('Error loading budgets:', error);
+    }
+}
+
+async function loadCategories() {
+    try {
+        const response = await fetch('/api/categories');
+        const categories = await response.json();
+        const select = document.getElementById('newBudgetCategory');
+        select.innerHTML = '<option value="">Select Category</option>' + 
+            categories.map(c => `<option value="${c.id}|${c.name}">${c.name}</option>`).join('');
+    } catch (error) {
+        console.error('Error loading categories:', error);
+    }
+}
+
+async function handleCreateBudget(e) {
+    e.preventDefault();
+    const categoryValue = document.getElementById('newBudgetCategory').value;
+    const [categoryId, categoryName] = categoryValue.split('|');
+    
+    try {
+        const response = await fetch('/api/budgets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                category_name: categoryName,
+                monthly_limit: parseFloat(document.getElementById('newBudgetLimit').value),
+                year_month: document.getElementById('monthSelector').value,
+            }),
+        });
+        
+        if (response.ok) {
+            alert('Budget created!');
+            document.getElementById('budgetForm').reset();
+            loadBudgets();
+        } else {
+            const error = await response.json();
+            alert('Error: ' + error.error);
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+
+async function editBudget(budgetId, currentLimit) {
+    const newLimit = prompt('Enter new monthly limit:', currentLimit);
+    if (newLimit === null) return;
+    
+    try {
+        const response = await fetch(`/api/budgets/${budgetId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ monthly_limit: parseFloat(newLimit) }),
+        });
+        
+        if (response.ok) {
+            alert('Budget updated!');
+            loadBudgets();
+        } else {
+            alert('Error updating budget');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+
+async function deleteBudget(budgetId) {
+    if (!confirm('Delete this budget?')) return;
+    
+    try {
+        const response = await fetch(`/api/budgets/${budgetId}`, { method: 'DELETE' });
+        
+        if (response.ok) {
+            alert('Budget deleted!');
+            loadBudgets();
+        } else {
+            alert('Error deleting budget');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+</script>
+{% endblock %}
